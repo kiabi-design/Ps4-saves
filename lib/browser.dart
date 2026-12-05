@@ -8,7 +8,8 @@ import 'main.dart';
 
 class BrowserScreen extends StatefulWidget {
   final FtpClient ftp;
-  const BrowserScreen({super.key, required this.ftp});
+  final ValueNotifier<String> pathNotifier;
+  const BrowserScreen({super.key, required this.ftp, required this.pathNotifier});
   @override
   State<BrowserScreen> createState() => _BrowserScreenState();
 }
@@ -23,12 +24,6 @@ class _BrowserScreenState extends State<BrowserScreen> {
   void initState() {
     super.initState();
     _load('/');
-  }
-
-  @override
-  void dispose() {
-    widget.ftp.close();
-    super.dispose();
   }
 
   String _join(String a, String b) => a.endsWith('/') ? '$a$b' : '$a/$b';
@@ -52,6 +47,7 @@ class _BrowserScreenState extends State<BrowserScreen> {
         path = p;
         items = l;
       });
+      widget.pathNotifier.value = p;
     } catch (e) {
       _msg('Ошибка: $e');
     } finally {
@@ -82,6 +78,29 @@ class _BrowserScreenState extends State<BrowserScreen> {
     } catch (e) {
       setState(() => status = '');
       _msg('Ошибка бэкапа: $e');
+    }
+  }
+
+  Future<void> _toPhone(FtpEntry e) async {
+    try {
+      final docs = await getApplicationDocumentsDirectory();
+      final dir = Directory('${docs.path}/files');
+      await dir.create(recursive: true);
+      final rp = _join(path, e.name);
+      if (e.isDir) {
+        final n = await widget.ftp.downloadDir(rp, '${dir.path}/${e.name}', (f) {
+          if (mounted) setState(() => status = f);
+        });
+        _msg('Скачано файлов: $n. Смотри вкладку «Телефон»');
+      } else {
+        setState(() => status = 'Скачиваю ${e.name}…');
+        await File('${dir.path}/${e.name}').writeAsBytes(await widget.ftp.download(rp));
+        _msg('Скачано. Смотри вкладку «Телефон»');
+      }
+    } catch (err) {
+      _msg('Ошибка: $err');
+    } finally {
+      if (mounted) setState(() => status = '');
     }
   }
 
@@ -174,6 +193,12 @@ class _BrowserScreenState extends State<BrowserScreen> {
                             : Icons.insert_drive_file)),
                     title: Text(e.name),
                     subtitle: e.isDir ? null : Text('${e.size} байт'),
+                    trailing: PopupMenuButton<String>(
+                      onSelected: (_) => _toPhone(e),
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(value: 'dl', child: Text('Скачать на телефон')),
+                      ],
+                    ),
                     onTap: () => e.isDir ? _load(_join(path, e.name)) : _openFile(e),
                   ),
                 );

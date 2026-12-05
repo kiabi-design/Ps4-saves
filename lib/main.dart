@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'ftp.dart';
-import 'browser.dart';
+import 'home.dart';
 
 void main() => runApp(const App());
 
@@ -58,7 +58,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       (await SharedPreferences.getInstance()).setString('host', _host.text.trim());
       if (!mounted) return;
       Navigator.push(context,
-          MaterialPageRoute(builder: (_) => BrowserScreen(ftp: ftp)));
+          MaterialPageRoute(builder: (_) => HomeScreen(ftp: ftp)));
     } catch (e) {
       ftp.close();
       setState(() => _err = 'Не удалось подключиться: $e');

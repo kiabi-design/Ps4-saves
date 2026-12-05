@@ -160,6 +160,28 @@ class FtpClient {
     return n;
   }
 
+  Future<void> mkdir(String p) async {
+    await cmd('MKD $p'); // если папка уже есть, FTP вернёт ошибку: это нормально
+  }
+
+  Future<int> uploadDir(
+      String local, String remote, void Function(String) onFile) async {
+    await mkdir(remote);
+    var n = 0;
+    for (final e in Directory(local).listSync()) {
+      final name = e.path.split('/').last;
+      final rp = remote.endsWith('/') ? '$remote$name' : '$remote/$name';
+      if (e is Directory) {
+        n += await uploadDir(e.path, rp, onFile);
+      } else if (e is File) {
+        onFile(rp);
+        await upload(rp, await e.readAsBytes());
+        n++;
+      }
+    }
+    return n;
+  }
+
   void close() {
     try {
       _s?.write('QUIT\r\n');
