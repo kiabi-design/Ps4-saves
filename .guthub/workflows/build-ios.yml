@@ -1,0 +1,43 @@
+name: Build unsigned IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      # ios/ в репозитории не хранится: создаём каркас на лету
+      - name: Generate iOS scaffold
+        run: flutter create --platforms=ios --org com.ps4saves --project-name ps4_saves .
+
+      - name: Patch Info.plist
+        run: |
+          P=ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Подключение к PS4 по FTP в локальной сети'" $P
+          /usr/libexec/PlistBuddy -c "Add :UIFileSharingEnabled bool true" $P
+          /usr/libexec/PlistBuddy -c "Add :LSSupportsOpeningDocumentsInPlace bool true" $P
+
+      - run: flutter pub get
+
+      - name: Build (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Pack IPA
+        run: |
+          mkdir Payload
+          cp -r build/ios/iphoneos/Runner.app Payload/
+          zip -r PS4Saves.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PS4Saves-ipa
+          path: PS4Saves.ipa
